@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo } from 'react';
 import apiClient from './utils/apiClient';
 
-// Service OCR cáo phó (Hugging Face Space). Override bằng REACT_APP_OCR_API.
+// Service nhận diện ảnh (Hugging Face Space). Override bằng REACT_APP_OCR_API.
 const OCR_API = process.env.REACT_APP_OCR_API || 'https://tuandv80-ocr-numbers.hf.space';
 
 // 2 số cuối, nếu 1 chữ số thì thêm 0 đằng trước (5 -> 05).
@@ -10,24 +10,38 @@ const last2 = (v) => {
   return s.length === 1 ? '0' + s : s;
 };
 
-const CARD_FIELDS = [
-  ['person_name', 'Tên người mất'],
-  ['birth_year', 'Năm sinh'],
-  ['death_date', 'Ngày mất'],
-  ['death_time', 'Giờ mất'],
-  ['age', 'Hưởng thọ'],
-  ['address', 'Nơi tổ chức lễ viếng/truy điệu'],
-  ['burial_address', 'Nơi an táng'],
-  ['visitation_date', 'Lễ viếng (ngày)'],
-  ['visitation_time', 'Lễ viếng (giờ)'],
-  ['funeral_date', 'Lễ truy điệu (ngày)'],
-  ['funeral_time', 'Lễ truy điệu (giờ)'],
-];
+// /scan tự nhận diện loại ảnh (image_type) rồi trả field tương ứng — mỗi loại hiện 1 bộ field khác nhau.
+const FIELDS_BY_TYPE = {
+  obituary: [
+    ['person_name', 'Tên người mất'],
+    ['birth_year', 'Năm sinh'],
+    ['death_date', 'Ngày mất'],
+    ['death_time', 'Giờ mất'],
+    ['age', 'Hưởng thọ'],
+    ['home_address', 'Chỗ ở'],
+    ['address', 'Nơi tổ chức lễ viếng/truy điệu'],
+    ['burial_address', 'Nơi an táng'],
+    ['visitation_date', 'Lễ viếng (ngày)'],
+    ['visitation_time', 'Lễ viếng (giờ)'],
+    ['funeral_date', 'Lễ truy điệu (ngày)'],
+    ['funeral_time', 'Lễ truy điệu (giờ)'],
+  ],
+  license_plate: [['plate_number', 'Biển số xe']],
+  scene: [['scene_description', 'Mô tả ảnh']],
+};
+
+const TYPE_LABEL = {
+  obituary: '🪦 Cáo phó',
+  license_plate: '🚗 Biển số xe',
+  document: '📄 Văn bản có số',
+  scene: '🖼️ Ảnh người/vật/cảnh',
+  unknown: '❓ Chưa xác định được loại ảnh',
+};
 
 export default function OcrNumbersPage() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [result, setResult] = useState(null); // JSON /obituary
+  const [result, setResult] = useState(null); // JSON /scan
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -82,7 +96,7 @@ export default function OcrNumbersPage() {
     try {
       const fd = new FormData();
       fd.append('file', target);
-      const r = await fetch(`${OCR_API}/obituary`, { method: 'POST', body: fd });
+      const r = await fetch(`${OCR_API}/scan`, { method: 'POST', body: fd });
       const data = await r.json();
       if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
       setResult(data);
@@ -94,11 +108,23 @@ export default function OcrNumbersPage() {
     }
   };
 
-  // ---- Số dự đoán: 2 số cuối + dedupe ----
+  // ---- Số dự đoán: 2 số cuối + dedupe. Tách riêng số OCR THẬT (source=ocr) và số
+  // GỢI Ý (source=guess — đếm người/vật/cây trong ảnh, chỉ có khi ảnh không có chữ số nào). ----
   const ocrNums = useMemo(() => {
     const set = new Set();
-    (result?.lottery_numbers || []).forEach((n) => { const v = last2(n.value); if (v.length === 2) set.add(v); });
+    (result?.numbers || []).filter((n) => n.source !== 'guess')
+      .forEach((n) => { const v = last2(n.value); if (v.length === 2) set.add(v); });
     return [...set];
+  }, [result]);
+
+  const guessNums = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    (result?.numbers || []).filter((n) => n.source === 'guess').forEach((n) => {
+      const v = last2(n.value);
+      if (v.length === 2 && !seen.has(v)) { seen.add(v); list.push({ num: v, context: n.context }); }
+    });
+    return list;
   }, [result]);
 
   const phongSet = useMemo(() => new Set(ongPhong.map(last2)), [ongPhong]);
@@ -163,9 +189,10 @@ export default function OcrNumbersPage() {
 
   return (
     <div className="max-w-3xl mx-auto">
-      <h1 className="text-xl font-bold mb-1">🪦 OCR cáo phó & tư vấn lô</h1>
+      <h1 className="text-xl font-bold mb-1">📸 Chụp ảnh & tư vấn lô</h1>
       <p className="text-sm text-gray-500 mb-4">
-        Chụp/chọn ảnh cáo phó → nhận diện thông tin, đọc bằng giọng nói, và gợi ý số đánh.
+        Chụp/chọn BẤT KỲ ảnh nào — cáo phó, biển số xe, giấy tờ, hay ảnh người/con vật/cây cối —
+        tự nhận diện loại ảnh, đọc bằng giọng nói, và gợi ý số đánh.
       </p>
 
       {/* Upload */}
@@ -209,7 +236,7 @@ export default function OcrNumbersPage() {
           {/* TTS + Map */}
           <div className="flex flex-wrap gap-2">
             {!speaking && (
-              <button onClick={speak} className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-semibold">▶️ Nghe cáo phó</button>
+              <button onClick={speak} className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-semibold">▶️ Nghe</button>
             )}
             {speaking && !paused && (
               <button onClick={pauseSpeak} className="bg-amber-500 text-white px-3 py-2 rounded-lg text-sm font-semibold">⏸ Tạm dừng</button>
@@ -233,15 +260,24 @@ export default function OcrNumbersPage() {
 
           {/* Card thông tin */}
           <div className="border rounded-xl overflow-hidden">
-            <div className="bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-600">Thông tin nhận diện</div>
+            <div className="bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-600 flex items-center justify-between">
+              <span>Thông tin nhận diện</span>
+              <span className="text-xs font-normal text-gray-500">{TYPE_LABEL[result.image_type] || TYPE_LABEL.unknown}</span>
+            </div>
             <table className="w-full text-sm">
               <tbody>
-                {CARD_FIELDS.map(([k, label]) => (
+                {(FIELDS_BY_TYPE[result.image_type] || []).map(([k, label]) => (
                   <tr key={k} className="border-t">
                     <td className="px-3 py-1.5 text-gray-500 w-2/5">{label}</td>
                     <td className="px-3 py-1.5 font-medium text-gray-800">{result[k] || '—'}</td>
                   </tr>
                 ))}
+                {!FIELDS_BY_TYPE[result.image_type] && result.full_text && (
+                  <tr className="border-t">
+                    <td className="px-3 py-1.5 text-gray-500 w-2/5 align-top">Chữ/số đọc được</td>
+                    <td className="px-3 py-1.5 font-medium text-gray-800 whitespace-pre-line">{result.full_text}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -253,6 +289,18 @@ export default function OcrNumbersPage() {
               <div className="text-gray-400 text-sm">Không có số.</div>
             ) : (
               <div className="flex flex-wrap gap-1.5">{ocrNums.map((n) => <Chip key={n} num={n} />)}</div>
+            )}
+            {guessNums.length > 0 && (
+              <div className="mt-3">
+                <div className="text-xs font-semibold text-purple-600 mb-1">🔮 Số gợi ý từ ảnh (đếm người/vật/cây — chỉ mang tính vui, không phải OCR):</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {guessNums.map(({ num, context }) => (
+                    <span key={num} title={context} className="inline-flex items-baseline px-2 py-1 rounded-lg text-sm font-bold border border-dashed border-purple-300 bg-purple-50 text-purple-700">
+                      {num}
+                    </span>
+                  ))}
+                </div>
+              </div>
             )}
             {recommended.length > 0 && (
               <div className="mt-3">
