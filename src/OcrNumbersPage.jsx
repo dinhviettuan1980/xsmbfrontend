@@ -308,11 +308,6 @@ export default function OcrNumbersPage() {
                 <div className="flex flex-wrap gap-1.5">{recommended.map((n) => <Chip key={n} num={n} />)}</div>
               </div>
             )}
-            <div className="mt-3 pt-2 border-t text-xs text-gray-500 space-y-0.5">
-              <div>🃏 Cầu Ông Phong: <b>{ongPhong.join(', ') || '—'}</b></div>
-              <div>🧮 Cầu Pascal: <b>{pascal.join(', ') || '—'}</b></div>
-              <div>📆 6 số hay ra theo thứ: <b>{weekdayTop6.join(', ') || '—'}</b></div>
-            </div>
           </div>
         </div>
       )}
