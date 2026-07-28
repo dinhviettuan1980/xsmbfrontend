@@ -206,7 +206,7 @@ function AppLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <audio ref={audioRef} src="/bg-music.mp3" loop preload="auto" />
+      <audio ref={audioRef} src={`${process.env.PUBLIC_URL}/bg-music.mp3`} loop preload="auto" />
       {settingsOpen && (
         <SettingsModal
           onClose={() => setSettingsOpen(false)}
@@ -220,7 +220,7 @@ function AppLayout() {
         <div className="marquee-wrapper" style={{ background: 'rgba(0,0,0,0.15)' }}>
           <div className="marquee-track">
             {[...Array(60)].map((_, i) => (
-              <img key={i} src="/loto.jpg" alt="" />
+              <img key={i} src={`${process.env.PUBLIC_URL}/loto.jpg`} alt="" />
             ))}
           </div>
         </div>
@@ -345,7 +345,7 @@ function AppLayout() {
 
 function App() {
   return (
-    <Router>
+    <Router basename={process.env.PUBLIC_URL}>
       <HeaderSlotProvider>
         <AppLayout />
       </HeaderSlotProvider>
