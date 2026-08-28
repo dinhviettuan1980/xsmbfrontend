@@ -27,6 +27,7 @@ import ZaloAdminPage from './ZaloAdminPage';
 import GoogleLoginPage from './GoogleLogin';
 import ConvertPage from './ConvertPage';
 import OcrNumbersPage from './OcrNumbersPage';
+import DocumentsPage from './DocumentsPage';
 import CoCaroPage from './CoCaroPage';
 import CoVayPage from './CoVayPage';
 import './index.css';
@@ -61,6 +62,7 @@ const PAGE_TITLES = {
   '/zalo-admin': 'Quản trị Zalo Bot',
   '/convert': 'Chuyển văn bản sang MP3',
   '/ocr-numbers': 'OCR trích số từ ảnh',
+  '/documents': 'Tài liệu',
   '/co-caro': 'Cờ caro',
   '/co-vay': 'Cờ vây',
 };
@@ -91,6 +93,7 @@ const NAV_ITEMS = [
   { label: '📱 Logs by Device', path: '/logsbydevice' },
   { label: '🎵 Chuyển văn bản sang MP3', path: '/convert' },
   { label: '🔢 OCR trích số từ ảnh', path: '/ocr-numbers' },
+  { label: '📁 Tài liệu', path: '/documents' },
 ];
 
 function SettingsModal({ onClose, musicEnabled, setMusicEnabled }) {
@@ -339,6 +342,7 @@ function AppLayout() {
           <Route path="/login" element={<GoogleLoginPage />} />
           <Route path="/convert" element={<ConvertPage />} />
           <Route path="/ocr-numbers" element={<OcrNumbersPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/co-caro" element={<CoCaroPage />} />
           <Route path="/co-vay" element={<CoVayPage />} />
         </Routes>
