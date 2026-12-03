@@ -305,6 +305,16 @@ function AppLayout() {
           })}
         </nav>
         <div className="flex-shrink-0 border-t border-gray-700 py-2">
+          {/* Web only: inside the Capacitor app there is nothing to download. */}
+          {!window.Capacitor?.isNativePlatform?.() && (
+            <a
+              href="https://tuandv.id.vn/download/XSMB.apk"
+              download
+              className="flex items-center w-full px-5 py-3 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-colors border-l-[3px] border-transparent gap-2"
+            >
+              📱 Tải app Android
+            </a>
+          )}
           <button
             onClick={() => { setSettingsOpen(true); setMenuOpen(false); }}
             className="flex items-center w-full px-5 py-3 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-colors border-l-[3px] border-transparent gap-2"
