@@ -10,7 +10,10 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.content.pm.PackageManager
+import android.Manifest
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -85,6 +88,11 @@ class MainActivity : Activity() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress.progress = newProgress
             }
+
+            // Gọi thoại/video (khung chat tdv-chat): trang xin micro/camera -> xin quyền Android rồi cấp cho trang.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { handleMediaRequest(request) }
+            }
         }
         web.addJavascriptInterface(Retry(), "XSMBApp")
         web.setDownloadListener { url, _, _, _, _ -> openOutside(Uri.parse(url)) }
@@ -111,6 +119,40 @@ class MainActivity : Activity() {
     @Deprecated("Activity.onBackPressed vẫn là cách đơn giản nhất khi không dùng AndroidX")
     override fun onBackPressed() {
         if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    private var pendingMedia: PermissionRequest? = null
+
+    private fun handleMediaRequest(request: PermissionRequest) {
+        val host = request.origin.host
+        if (!isOurHost(host)) { request.deny(); return }
+        val need = mutableListOf<String>()
+        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources) need += Manifest.permission.RECORD_AUDIO
+        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources) need += Manifest.permission.CAMERA
+        val missing = need.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) { grantAllowed(request); return }
+        pendingMedia?.deny()
+        pendingMedia = request
+        requestPermissions(missing.toTypedArray(), REQ_MEDIA)
+    }
+
+    /** Cấp cho trang những tài nguyên mà Android đã cho phép (từ chối camera vẫn gọi thoại được). */
+    private fun grantAllowed(request: PermissionRequest) {
+        val ok = request.resources.filter {
+            when (it) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE -> checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE -> checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                else -> false
+            }
+        }
+        if (ok.isEmpty()) request.deny() else request.grant(ok.toTypedArray())
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MEDIA) return
+        pendingMedia?.let { grantAllowed(it) }
+        pendingMedia = null
     }
 
     private fun startUrl(intent: Intent?): String {
@@ -161,6 +203,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val REQ_MEDIA = 41
         const val START = "https://tuandv.id.vn/xsmb/"
 
         /** Nhà cung cấp đăng nhập mà Keycloak có thể chuyển sang (phải ở lại trong app để quay về). */
@@ -169,5 +212,5 @@ class MainActivity : Activity() {
 }
 
 private object BuildConfigLite {
-    const val VERSION = "1.0.0"
+    const val VERSION = "1.0.2"
 }
