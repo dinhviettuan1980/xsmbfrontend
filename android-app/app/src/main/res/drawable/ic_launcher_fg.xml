@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ảnh icon vuông "XSMB Xổ Số Miền Bắc" thu vào vùng hiển thị của adaptive icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/xsmb_logo" android:inset="16%" />
